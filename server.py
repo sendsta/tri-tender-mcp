@@ -7,13 +7,11 @@ from fastmcp import FastMCP, Context
 # MCP SERVER DEFINITION
 # -------------------------------------------------------------------
 
+# NOTE:
+# FastMCP on FastMCP Cloud currently does NOT accept a `description=`
+# keyword in the constructor, so we only pass the name here.
 mcp = FastMCP(
     name="TriTenderDocumentsCore",
-    description=(
-        "Core Tender Documents MCP for Tri-Tender. "
-        "Consumes parsed tender & company data and generates long-form, "
-        "multi-document tender responses (HTML/Markdown)."
-    ),
 )
 
 # -------------------------------------------------------------------
@@ -117,119 +115,6 @@ async def generate_tender_documents(
     Generate long-form tender response documents from parsed tender data.
 
     This is the CORE DOCUMENTS ENGINE for Tri-Tender.
-
-    ARGS
-    ----
-    parsed_tender:
-        A structured dict representing the tender after parsing by
-        upstream MCPs (e.g. Tender-Document Handler). At minimum, it
-        SHOULD contain keys like:
-
-        {
-          "tender_title": str | None,
-          "tender_reference": str | None,
-          "requirements": [
-             {
-               "id": str,
-               "name": str,
-               "description": str,
-               "category": str | None,   # e.g. "technical", "admin", "scope"
-               "weight": float | None,   # evaluation weight if available
-               "document_type": str | None  # e.g. "technical_proposal",
-                                           # "company_profile",
-                                           # "methodology",
-                                           # "project_plan",
-                                           # "risk_management",
-                                           # "compliance"
-             },
-             ...
-          ],
-          "evaluation_criteria": [
-             {
-               "criterion": str,
-               "weight": float | None,
-               "description": str | None
-             },
-             ...
-          ],
-          "special_conditions": str | None,
-          "scope_of_work": str | None,
-          "legislation": str | None
-        }
-
-        The MCP is robust – it will still generate output even if some
-        keys are missing, but you’ll get best results if the structure
-        is populated.
-
-    company_profile:
-        Optional structured company data, for example:
-
-        {
-          "company_name": str,
-          "registration_number": str | None,
-          "tax_status": str | None,
-          "experience_summary": str | None,
-          "services": [str, ...],
-          "key_staff": [
-             {
-               "name": str,
-               "role": str,
-               "experience": str | None,
-             },
-             ...
-          ],
-          "past_projects": [
-             {
-               "project_name": str,
-               "client": str,
-               "value": str | None,
-               "description": str | None,
-               "outcome": str | None
-             },
-             ...
-          ],
-          "brand_voice": str | None  # e.g. "formal and technical"
-        }
-
-    project_id:
-        An ID used to group all generated documents. Tri-Tender/Dyad
-        should use this to decide where to store outputs.
-
-    output_format:
-        "html" or "markdown".
-        - Use "html" if you want ready-to-render HTML pages.
-        - Use "markdown" if your app converts Markdown to PDF/HTML.
-
-    ctx:
-        FastMCP Context object. Provides LLM sampling and logging.
-
-    RETURNS
-    -------
-    A dict with the following structure:
-
-    {
-      "project_id": str,
-      "overview": {
-        "tender_title": str | None,
-        "tender_reference": str | None,
-        "summary": str
-      },
-      "documents": [
-        {
-          "id": str,
-          "title": str,
-          "filename": str,
-          "format": "html" | "markdown",
-          "section_type": str,
-          "content": str
-        },
-        ...
-      ]
-    }
-
-    The Tri-Tender client should:
-    - Save each `content` value as a file using `filename`
-    - Use `section_type` to populate the preview/TOC
     """
     if ctx is None:
         # This should never happen when called via MCP, but just in case.
@@ -325,10 +210,6 @@ async def plan_document_structure(
     This tool does NOT write the full long-form content – it only returns
     a structured list of recommended documents and sections based on
     the parsed tender requirements & evaluation criteria.
-
-    Useful for:
-    - Previews in the Tri-Tender UI
-    - Letting the user choose which documents to generate
     """
     if ctx is None:
         raise ValueError("Context (ctx) is required for LLM-powered planning.")
@@ -403,30 +284,7 @@ async def generate_selected_documents(
     Generate ONLY a subset of tender documents, based on a list of
     selected recommended_documents.
 
-    This is designed to work together with `plan_document_structure`:
-
-    1. Call plan_document_structure(parsed_tender)
-    2. Let the user choose which entries from `recommended_documents`
-       they want to generate.
-    3. Pass that chosen subset as `selected_documents` here.
-
-    selected_documents should look like:
-
-    [
-      {
-        "id": "technical_proposal",
-        "title": "Technical Proposal",
-        "section_type": "technical_proposal",
-        "description": "Full technical response to the scope...",
-        "priority": "high"
-      },
-      ...
-    ]
-
-    RETURNS
-    -------
-    Same JSON shape as generate_tender_documents, but ONLY for the
-    requested documents.
+    This is designed to work together with `plan_document_structure`.
     """
     if ctx is None:
         raise ValueError("Context (ctx) is required for LLM-powered generation.")
